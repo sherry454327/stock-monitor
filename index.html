@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台股即時監控</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3a;
+    --text: #e0e0e0;
+    --text-dim: #888;
+    --red: #ff4d4f;
+    --green: #00c853;
+    --blue: #1890ff;
+    --orange: #fa8c16;
+    --accent: #6c5ce7;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .header {
+    background: linear-gradient(135deg, #1a1d27 0%, #2d1f4e 100%);
+    padding: 20px 30px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    background: linear-gradient(90deg, #6c5ce7, #a29bfe);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    animation: pulse 2s infinite;
+  }
+  .status-dot.error { background: var(--red); }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px 20px;
+  }
+  .add-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  .add-section h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--text); }
+  .input-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 130px;
+  }
+  .input-group label { font-size: 12px; color: var(--text-dim); font-weight: 500; }
+  .input-group input {
+    background: #0f1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-group input:focus { border-color: var(--accent); }
+  .input-group input::placeholder { color: #555; }
+  .name-preview { font-size: 12px; color: var(--accent); margin-top: 2px; min-height: 16px; font-weight: 600; }
+  .btn {
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #5a4bd4; }
+  .btn-danger { background: transparent; border: 1px solid var(--red); color: var(--red); font-size: 12px; padding: 6px 12px; }
+  .btn-danger:hover { background: rgba(255,77,79,0.1); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--text-dim); color: var(--text); }
+  .stock-table-wrapper {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .table-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .table-header h2 { font-size: 15px; font-weight: 600; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .interval-select {
+    background: #0f1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    padding: 10px 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.2);
+  }
+  td { padding: 14px 20px; font-size: 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover { background: rgba(108,92,231,0.05); }
+  .stock-code { font-weight: 700; font-size: 15px; color: var(--blue); }
+  .stock-name { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .price-current { font-weight: 700; font-size: 16px; }
+  .price-up { color: var(--red); }
+  .price-down { color: var(--green); }
+  .price-flat { color: var(--text-dim); }
+  .price-change { font-size: 12px; margin-top: 2px; }
+  .target-price { font-weight: 600; font-size: 14px; }
+  .target-buy { color: var(--green); }
+  .target-sell { color: var(--red); }
+  .status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-watching { background: rgba(24,144,255,0.15); color: var(--blue); }
+  .badge-buy-trigger { background: rgba(0,200,83,0.15); color: var(--green); animation: flash 1s infinite; }
+  .badge-sell-trigger { background: rgba(255,77,79,0.15); color: var(--red); animation: flash 1s infinite; }
+  .badge-error { background: rgba(250,140,22,0.15); color: var(--orange); }
+  .badge-closed { background: rgba(136,136,136,0.15); color: var(--text-dim); }
+  @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-state p { font-size: 14px; }
+  .alert-banner {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    padding: 16px 24px; display: none; align-items: center; justify-content: space-between;
+    animation: slideDown 0.3s ease;
+  }
+  .alert-banner.show { display: flex; }
+  .alert-banner.buy-alert { background: linear-gradient(135deg, #00c853 0%, #009624 100%); color: white; }
+  .alert-banner.sell-alert { background: linear-gradient(135deg, #ff4d4f 0%, #d32029 100%); color: white; }
+  @keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+  .alert-text { font-weight: 700; font-size: 16px; flex: 1; }
+  .alert-close { background: rgba(255,255,255,0.2); border: none; color: white; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .notification-log {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-top: 24px; overflow: hidden;
+  }
+  .log-header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .log-header h3 { font-size: 14px; font-weight: 600; }
+  .log-list { max-height: 200px; overflow-y: auto; padding: 8px 0; }
+  .log-item { padding: 8px 20px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .log-item:nth-child(even) { background: rgba(0,0,0,0.15); }
+  .log-time { color: var(--text-dim); font-size: 12px; }
+  .log-buy { color: var(--green); }
+  .log-sell { color: var(--red); }
+  .sound-toggle { background: none; border: 1px solid var(--border); color: var(--text-dim); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .sound-toggle.active { border-color: var(--accent); color: var(--accent); }
+  .notify-section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+  .notify-section h2 { font-size: 15px; font-weight: 600; margin-bottom: 6px; color: #5865F2; }
+  .notify-section .desc { font-size: 12px; color: var(--text-dim); margin-bottom: 12px; line-height: 1.6; }
+  .notify-section .desc a { color: var(--blue); text-decoration: none; }
+  .notify-section .desc a:hover { text-decoration: underline; }
+  .notify-input-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .notify-input-row .input-group { flex: 1; min-width: 200px; }
+  .notify-status { font-size: 12px; margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+  .notify-connected { color: var(--green); }
+  .notify-disconnected { color: var(--text-dim); }
+  .section-toggle { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
+  .section-toggle::after { content: '\u25BC'; font-size: 10px; transition: transform 0.2s; color: var(--text-dim); }
+  .section-toggle.collapsed::after { transform: rotate(-90deg); }
+  .notify-body { transition: all 0.2s; }
+  .notify-body.hidden { display: none; }
+  .market-tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; margin-left: 8px; font-weight: 600; vertical-align: middle; }
+  .market-open { background: rgba(0,200,83,0.15); color: var(--green); }
+  .market-closed { background: rgba(136,136,136,0.15); color: var(--text-dim); }
+  .modal-overlay {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 2000;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    width: 420px;
+    max-width: 90vw;
+  }
+  .modal-box h3 { font-size: 16px; margin-bottom: 4px; }
+  .modal-box .modal-sub { font-size: 13px; color: var(--text-dim); margin-bottom: 16px; }
+  .modal-box .input-group { margin-bottom: 12px; }
+  .modal-box .range-row { display: flex; gap: 8px; align-items: center; }
+  .modal-box .range-row input { width: 50%; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  @media (max-width: 768px) {
+    .input-row { flex-direction: column; }
+    .input-group { min-width: 100%; }
+    th, td { padding: 8px 12px; font-size: 12px; }
+    .stock-code { font-size: 13px; }
+    .price-current { font-size: 14px; }
+    .header h1 { font-size: 18px; }
+    .controls { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="alert-banner" id="alertBanner">
+  <span class="alert-text" id="alertText"></span>
+  <button class="alert-close" onclick="closeBanner()">關閉</button>
+</div>
+
+<div class="header">
+  <h1>台股即時監控</h1>
+  <div class="header-status">
+    <span><span class="status-dot" id="statusDot"></span> <span id="statusText">連線中...</span></span>
+    <span id="marketStatus"></span>
+    <span id="lastUpdate">--</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="notify-section">
+    <h2 class="section-toggle" id="notifyToggle" onclick="toggleNotifySection()">Discord 即時提醒設定</h2>
+    <div class="notify-body" id="notifyBody">
+      <p class="desc">
+        使用 Discord Webhook 將觸發提醒推送到你的 Discord 頻道！<br>
+        步驟：① 打開你的 Discord 伺服器 → ② 選擇一個文字頻道 → ③ 點頻道名稱旁的齿轮 → 「整合」 → 「Webhooks」 → 「新增 Webhook」→ ④ 複製 Webhook URL 貼到下面 → ⑤ 按「測試連線」
+      </p>
+      <div class="notify-input-row">
+        <div class="input-group">
+          <label>Discord Webhook URL</label>
+          <input type="text" id="discordWebhook" placeholder="https://discord.com/api/webhooks/...">
+        </div>
+        <button class="btn btn-primary" onclick="testDiscord()" style="background:#5865F2;">測試連線</button>
+        <button class="btn btn-ghost" onclick="saveDiscordWebhook()">儲存</button>
+      </div>
+      <div class="notify-status" id="notifyStatus">
+        <span class="notify-disconnected">未設定</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="add-section">
+    <h2>+ 新增追蹤股票</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label>股票代號</label>
+        <input type="text" id="inputCode" placeholder="例: 2330" maxlength="6">
+        <div class="name-preview" id="namePreview"></div>
+      </div>
+      <div class="input-group">
+        <label>股票名稱 (自動帶入)</label>
+        <input type="text" id="inputName" placeholder="輸入代號後自動顯示">
+      </div>
+      <div class="input-group" style="min-width:200px">
+        <label>目標買入區間</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input type="number" id="inputBuyLow" placeholder="最低" step="0.01" style="width:50%;flex:none">
+          <span style="color:var(--text-dim)">~</span>
+          <input type="number" id="inputBuyHigh" placeholder="最高" step="0.01" style="width:50%;flex:none">
+        </div>
+      </div>
+      <div class="input-group" style="min-width:200px">
+        <label>目標賣出區間</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input type="number" id="inputSellLow" placeholder="最低" step="0.01" style="width:50%;flex:none">
+          <span style="color:var(--text-dim)">~</span>
+          <input type="number" id="inputSellHigh" placeholder="最高" step="0.01" style="width:50%;flex:none">
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="addStock()">加入追蹤</button>
+    </div>
+  </div>
+
+  <div class="stock-table-wrapper">
+    <div class="table-header">
+      <h2>追蹤清單 <span id="stockCount" style="color:var(--text-dim);font-weight:400;font-size:13px"></span></h2>
+      <div class="controls">
+        <button class="sound-toggle active" id="soundToggle" onclick="toggleSound()">有聲提醒</button>
+        <select class="interval-select" id="intervalSelect" onchange="changeInterval()">
+          <option value="5">每 5 秒</option>
+          <option value="10" selected>每 10 秒</option>
+          <option value="30">每 30 秒</option>
+          <option value="60">每 60 秒</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" onclick="refreshAll()">立即刷新</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportData()">匯出備份</button>
+        <button class="btn btn-ghost btn-sm" onclick="importData()">匯入備份</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAll()">全部清除</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>股票</th>
+          <th>目前股價</th>
+          <th>漲跌幅</th>
+          <th>買入區間</th>
+          <th>賣出區間</th>
+          <th>狀態</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="stockTableBody"></tbody>
+    </table>
+    <div class="empty-state" id="emptyState">
+      <div class="icon">📊</div>
+      <p>尚未追蹤任何股票<br>請在上方輸入股票代號開始監控</p>
+    </div>
+  </div>
+
+  <div class="notification-log">
+    <div class="log-header">
+      <h3>提醒紀錄</h3>
+      <button class="btn btn-ghost btn-sm" onclick="clearLog()">清除紀錄</button>
+    </div>
+    <div class="log-list" id="logList">
+      <div class="empty-state" style="padding:30px"><p>尚無提醒紀錄</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="editModal" onclick="if(event.target===this)closeEditModal()">
+  <div class="modal-box">
+    <h3>編輯追蹤設定</h3>
+    <div class="modal-sub"><span id="editCode"></span> - <span id="editName"></span></div>
+    <div class="input-group">
+      <label>目標買入區間</label>
+      <div class="range-row">
+        <input type="number" id="editBuyLow" placeholder="最低" step="0.01">
+        <span style="color:var(--text-dim)">~</span>
+        <input type="number" id="editBuyHigh" placeholder="最高" step="0.01">
+      </div>
+    </div>
+    <div class="input-group">
+      <label>目標賣出區間</label>
+      <div class="range-row">
+        <input type="number" id="editSellLow" placeholder="最低" step="0.01">
+        <span style="color:var(--text-dim)">~</span>
+        <input type="number" id="editSellHigh" placeholder="最高" step="0.01">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeEditModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveEdit()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'twStockTracker';
+const LOG_KEY = 'twStockLog';
+const DISCORD_WEBHOOK_KEY = 'twStockDiscord';
+
+let stocks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+let logs = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+
+stocks = stocks.map(function(s) {
+  if (s.buyTarget !== undefined && s.buyLow === undefined) {
+    s.buyLow = s.buyTarget; s.buyHigh = null; delete s.buyTarget;
+  }
+  if (s.sellTarget !== undefined && s.sellLow === undefined) {
+    s.sellLow = null; s.sellHigh = s.sellTarget; delete s.sellTarget;
+  }
+  if (s.buyLow === undefined) s.buyLow = null;
+  if (s.buyHigh === undefined) s.buyHigh = null;
+  if (s.sellLow === undefined) s.sellLow = null;
+  if (s.sellHigh === undefined) s.sellHigh = null;
+  return s;
+});
+let intervalId = null;
+let soundEnabled = true;
+let pollInterval = 10;
+let previousPrices = {};
+let triggeredSet = new Set();
+
+const STOCK_NAMES = {
+  '2330':'台積電','2317':'鴻海','2454':'聯發科','2308':'台達電',
+  '2881':'富邦金','2882':'國泰金','2891':'中信金','2303':'聯電',
+  '2886':'兆豐金','2884':'玉山金','2885':'元大金','2892':'第一金',
+  '2412':'中華電','3711':'日月光投控','2002':'中鋼','1301':'台塑',
+  '1303':'南亞','2027':'大成鋼','1101':'台泥','1216':'統一',
+  '3008':'大立光','2357':'華碩','2382':'廣達','3231':'緯創',
+  '2395':'研華','2345':'智邦','3034':'聯詠','2379':'瑞昱',
+  '6669':'緯穎','3661':'世芯-KY','2603':'長榮','2609':'陽明',
+  '2615':'萬海','2618':'長榮航','9910':'豐泰','5880':'合庫金',
+  '5871':'中租-KY','3037':'欣興','2376':'技嘉','3017':'啟碁',
+  '2327':'國巨','3293':'鉅祥','2301':'光寶科',
+  '2347':'聯強','3023':'信邦','4904':'遠傳','4938':'和碩',
+  '6505':'台塑化','1102':'亞泥','2912':'統一超','5876':'上海商銀',
+  '3045':'台灣大','6446':'藥華藥','6472':'保瑞','2356':'英業達',
+  '2344':'友達','3481':'群創','8046':'南電','2377':'微星',
+  '3515':'華擎','3583':'辛耘','2059':'川湖','3018':'裕民',
+  '5347':'世界','3443':'創意','3653':'健策','2408':'南亞科',
+  '3260':'威剛','2610':'華航','8069':'元太','2383':'台光電',
+  '2388':'威盛','3035':'智原','2324':'互通','2352':'仁寶',
+  '2376':'技嘉','3034':'聯詠','2301':'光寶科','4958':'臻鼎-KY',
+  '3661':'世芯-KY','2618':'長榮航','6770':'力積電'
+};
+
+let nameLookupCache = {};
+let lookupInProgress = {};
+
+function saveStocks() { localStorage.setItem(STORAGE_KEY, JSON.stringify(stocks)); }
+function saveLogs() { localStorage.setItem(LOG_KEY, JSON.stringify(logs)); renderLogs(); }
+
+function isMarketOpen() {
+  const now = new Date();
+  const twHour = parseInt(now.toLocaleString('en-US', { timeZone: 'Asia/Taipei', hour: 'numeric', hour12: false }));
+  const twMin = parseInt(now.toLocaleString('en-US', { timeZone: 'Asia/Taipei', minute: 'numeric' }));
+  const twDay = parseInt(now.toLocaleString('en-US', { timeZone: 'Asia/Taipei', weekday: 'numeric' }));
+  if (twDay === 1 || twDay === 7) return false;
+  const mins = twHour * 60 + twMin;
+  return mins >= 540 && mins <= 810;
+}
+
+function updateMarketStatus() {
+  const el = document.getElementById('marketStatus');
+  const open = isMarketOpen();
+  el.innerHTML = open
+    ? '<span class="market-tag market-open">● 盤中即時</span>'
+    : '<span class="market-tag market-closed">● 已收盤</span>';
+}
+
+function jsonpFetch(url) {
+  return new Promise(function(resolve, reject) {
+    var cbName = '_stkcb_' + Math.random().toString(36).substr(2, 8);
+    var script = document.createElement('script');
+    var timer = setTimeout(function() {
+      cleanup();
+      reject(new Error('JSONP timeout'));
+    }, 12000);
+
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+
+    window[cbName] = function(data) {
+      cleanup();
+      resolve(data);
+    };
+
+    script.src = url + '&jsonpcallback=' + cbName;
+    script.onerror = function() {
+      cleanup();
+      reject(new Error('JSONP network error'));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+function corsFetch(url) {
+  var proxies = [
+    'https://api.allorigins.win/raw?url=',
+    'https://corsproxy.io/?',
+    ''
+  ];
+  var attempts = proxies.map(function(proxy) {
+    var fullUrl = proxy ? proxy + encodeURIComponent(url) : url;
+    return fetch(fullUrl, { signal: AbortSignal.timeout(10000) })
+      .then(function(res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      });
+  });
+  return Promise.any(attempts);
+}
+
+async function fetchStockPrice(code) {
+  var ex = (code.startsWith('4') || code.startsWith('9') || code.startsWith('8')) ? 'otc' : 'tse';
+  var twseUrl = 'https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=' + ex + '_' + code + '.tw&json=1&delay=0&_=' + Date.now();
+
+  var data = null;
+  var source = null;
+
+  try {
+    data = await jsonpFetch(twseUrl);
+    source = 'jsonp';
+  } catch (e1) {
+    try {
+      data = await corsFetch(twseUrl);
+      source = 'cors';
+    } catch (e2) {
+      try {
+        var yahooUrl = 'https://query2.finance.yahoo.com/v8/finance/chart/' + code + '.TW?interval=1d&range=2d';
+        data = await corsFetch(yahooUrl);
+        source = 'yahoo';
+      } catch (e3) {
+        return { currentPrice: null, prevClose: null, change: null, changePct: null, name: null, error: '所有資料來源皆無法連線' };
+      }
+    }
+  }
+
+  try {
+    if (source === 'yahoo') {
+      var result = data.chart.result[0];
+      var meta = result.meta;
+      var cp = meta.regularMarketPrice;
+      var pc = meta.previousClose || meta.chartPreviousClose;
+      if (cp == null) throw new Error('no price');
+      return { currentPrice: cp, prevClose: pc, change: cp - pc, changePct: pc ? ((cp - pc) / pc) * 100 : 0, name: null, error: null };
+    }
+
+    if (!data.msgArray || data.msgArray.length === 0) throw new Error('查無此股票');
+    var item = data.msgArray[0];
+    var z = item.z ? item.z.trim() : '';
+    var y = item.y ? parseFloat(item.y) : null;
+    var stockName = item.n || null;
+    var openPrice = item.o ? parseFloat(item.o) : null;
+
+    var currentPrice;
+    if (z !== '' && !isNaN(parseFloat(z))) {
+      currentPrice = parseFloat(z);
+    } else if (openPrice !== null && !isNaN(openPrice)) {
+      currentPrice = openPrice;
+    } else {
+      currentPrice = null;
+    }
+
+    if (currentPrice === null && y !== null) {
+      currentPrice = y;
+    }
+
+    if (currentPrice === null) throw new Error('目前無報價');
+
+    var change = y ? currentPrice - y : 0;
+    var changePct = y ? (change / y) * 100 : 0;
+
+    return { currentPrice: currentPrice, prevClose: y, change: change, changePct: changePct, name: stockName, error: null };
+  } catch (e) {
+    return { currentPrice: null, prevClose: null, change: null, changePct: null, name: null, error: e.message };
+  }
+}
+
+function lookupStockName(code) {
+  if (STOCK_NAMES[code]) return STOCK_NAMES[code];
+  if (nameLookupCache[code]) return nameLookupCache[code];
+  if (lookupInProgress[code]) return null;
+  lookupInProgress[code] = true;
+  fetchStockPrice(code).then(function(r) {
+    lookupInProgress[code] = false;
+    if (!r.error && r.name) {
+      nameLookupCache[code] = r.name;
+      var nameInput = document.getElementById('inputName');
+      if (document.getElementById('inputCode').value.trim() === code && !nameInput.value) {
+        nameInput.value = r.name;
+        document.getElementById('namePreview').textContent = '\u2713 ' + r.name;
+      }
+    }
+  });
+  return null;
+}
+
+document.getElementById('inputCode').addEventListener('input', function() {
+  var code = this.value.trim();
+  var preview = document.getElementById('namePreview');
+  var nameInput = document.getElementById('inputName');
+  if (!code) { preview.textContent = ''; nameInput.value = ''; return; }
+  var known = STOCK_NAMES[code] || nameLookupCache[code];
+  if (known) {
+    preview.textContent = '\u2713 ' + known;
+    if (!nameInput.value) nameInput.value = known;
+  } else {
+    preview.textContent = '查詢中...';
+    lookupStockName(code);
+  }
+});
+
+function addStock() {
+  var code = document.getElementById('inputCode').value.trim();
+  var name = document.getElementById('inputName').value.trim();
+  var buyLow = parseFloat(document.getElementById('inputBuyLow').value);
+  var buyHigh = parseFloat(document.getElementById('inputBuyHigh').value);
+  var sellLow = parseFloat(document.getElementById('inputSellLow').value);
+  var sellHigh = parseFloat(document.getElementById('inputSellHigh').value);
+  if (!code) { alert('請輸入股票代號'); return; }
+  if (!/^\d{4,6}$/.test(code)) { alert('股票代號請輸入 4~6 碼數字（例：2330）'); return; }
+  if (stocks.find(function(s) { return s.code === code; })) { alert('此股票已在追蹤清單中'); return; }
+  var stock = {
+    code: code, name: name || STOCK_NAMES[code] || code,
+    buyLow: isNaN(buyLow) ? null : buyLow,
+    buyHigh: isNaN(buyHigh) ? null : buyHigh,
+    sellLow: isNaN(sellLow) ? null : sellLow,
+    sellHigh: isNaN(sellHigh) ? null : sellHigh,
+    currentPrice: null, prevClose: null, change: null, changePct: null,
+    status: 'watching', lastUpdate: null
+  };
+  stocks.push(stock);
+  saveStocks(); renderTable(); fetchSingleStock(stock.code);
+  document.getElementById('inputCode').value = '';
+  document.getElementById('inputName').value = '';
+  document.getElementById('inputBuyLow').value = '';
+  document.getElementById('inputBuyHigh').value = '';
+  document.getElementById('inputSellLow').value = '';
+  document.getElementById('inputSellHigh').value = '';
+  document.getElementById('namePreview').textContent = '';
+}
+
+function editStock(code) {
+  var stock = stocks.find(function(s) { return s.code === code; });
+  if (!stock) return;
+  document.getElementById('editCode').textContent = stock.code;
+  document.getElementById('editName').textContent = stock.name;
+  document.getElementById('editBuyLow').value = stock.buyLow !== null ? stock.buyLow : '';
+  document.getElementById('editBuyHigh').value = stock.buyHigh !== null ? stock.buyHigh : '';
+  document.getElementById('editSellLow').value = stock.sellLow !== null ? stock.sellLow : '';
+  document.getElementById('editSellHigh').value = stock.sellHigh !== null ? stock.sellHigh : '';
+  document.getElementById('editModal').dataset.code = code;
+  document.getElementById('editModal').style.display = 'flex';
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').style.display = 'none';
+}
+
+function saveEdit() {
+  var code = document.getElementById('editModal').dataset.code;
+  var stock = stocks.find(function(s) { return s.code === code; });
+  if (!stock) return;
+  var buyLow = parseFloat(document.getElementById('editBuyLow').value);
+  var buyHigh = parseFloat(document.getElementById('editBuyHigh').value);
+  var sellLow = parseFloat(document.getElementById('editSellLow').value);
+  var sellHigh = parseFloat(document.getElementById('editSellHigh').value);
+  stock.buyLow = isNaN(buyLow) ? null : buyLow;
+  stock.buyHigh = isNaN(buyHigh) ? null : buyHigh;
+  stock.sellLow = isNaN(sellLow) ? null : sellLow;
+  stock.sellHigh = isNaN(sellHigh) ? null : sellHigh;
+  triggeredSet.delete(code + '_buy');
+  triggeredSet.delete(code + '_sell');
+  saveStocks(); renderTable();
+  closeEditModal();
+}
+
+function removeStock(code) {
+  stocks = stocks.filter(function(s) { return s.code !== code; });
+  triggeredSet.delete(code + '_buy');
+  triggeredSet.delete(code + '_sell');
+  saveStocks(); renderTable();
+}
+
+function clearAll() {
+  var input = prompt('此操作會清除所有追蹤股票！\n\n請輸入 "刪除" 兩字確認：');
+  if (input !== '刪除') {
+    if (input !== null) alert('已取消');
+    return;
+  }
+  stocks = []; triggeredSet.clear();
+  saveStocks(); renderTable();
+}
+
+function exportData() {
+  var data = { stocks: stocks, logs: logs, exportedAt: new Date().toISOString() };
+  var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'stock-monitor-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importData() {
+  var input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,.txt';
+  input.onchange = function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      try {
+        var data = JSON.parse(ev.target.result);
+        var arr = null;
+        if (Array.isArray(data)) {
+          arr = data;
+        } else if (data.stocks && Array.isArray(data.stocks)) {
+          arr = data.stocks;
+        } else if (data.data && Array.isArray(data.data)) {
+          arr = data.data;
+        }
+        if (!arr || arr.length === 0) throw new Error('找不到股票資料');
+        arr = arr.filter(function(s) { return s && (s.code || s.stockCode || s.stock_code || s.symbol); });
+        if (arr.length === 0) throw new Error('找不到有效的股票資料');
+        arr = arr.map(function(s) {
+          var code = s.code || s.stockCode || s.stock_code || s.symbol || '';
+          var name = s.name || s.stockName || s.stock_name || code;
+          var bl = s.buyLow ?? s.buyTarget ?? s.buy ?? s.buy_min ?? null;
+          var bh = s.buyHigh ?? s.buyTarget ?? s.buy ?? s.buy_max ?? null;
+          var sl = s.sellLow ?? s.sellTarget ?? s.sell ?? s.sell_min ?? null;
+          var sh = s.sellHigh ?? s.sellTarget ?? s.sell ?? s.sell_max ?? null;
+          return {
+            code: String(code).replace(/\D/g, ''),
+            name: name,
+            buyLow: bl !== null ? Number(bl) : null,
+            buyHigh: bh !== null ? Number(bh) : null,
+            sellLow: sl !== null ? Number(sl) : null,
+            sellHigh: sh !== null ? Number(sh) : null,
+            currentPrice: null, prevClose: null, change: null, changePct: null,
+            status: 'watching', lastUpdate: null
+          };
+        });
+        if (!confirm('匯入 ' + arr.length + ' 檔股票，會覆蓋目前追蹤清單，確定？')) return;
+        stocks = arr;
+        if (data.logs && Array.isArray(data.logs)) logs = data.logs;
+        triggeredSet.clear();
+        saveStocks(); saveLogs(); renderTable(); renderLogs();
+        refreshAll();
+        alert('匯入成功！共 ' + stocks.length + ' 檔');
+      } catch (err) {
+        alert('匯入失敗：' + err.message + '\n\n請確認檔案是正確的 JSON 格式');
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+async function fetchSingleStock(code) {
+  try {
+    var stock = stocks.find(function(s) { return s.code === code; });
+    if (!stock) return;
+    var result = await fetchStockPrice(code);
+    if (result.error) {
+      stock.status = 'error';
+      stock.lastUpdate = new Date().toLocaleTimeString('zh-TW');
+    } else {
+      stock.currentPrice = result.currentPrice;
+      stock.prevClose = result.prevClose;
+      stock.change = result.change;
+      stock.changePct = result.changePct;
+      stock.lastUpdate = new Date().toLocaleTimeString('zh-TW');
+      if (result.name && stock.name === code) stock.name = result.name;
+      var prevPrice = previousPrices[code];
+      checkTrigger(stock, prevPrice);
+      previousPrices[code] = result.currentPrice;
+    }
+    saveStocks(); renderTable();
+  } catch (e) {
+    saveStocks(); renderTable();
+  }
+}
+
+function inBuyRange(stock) {
+  if (stock.currentPrice === null) return false;
+  var lo = stock.buyLow, hi = stock.buyHigh;
+  if (lo !== null && hi !== null) return stock.currentPrice >= lo && stock.currentPrice <= hi;
+  if (lo !== null) return stock.currentPrice <= lo;
+  if (hi !== null) return stock.currentPrice <= hi;
+  return false;
+}
+
+function inSellRange(stock) {
+  if (stock.currentPrice === null) return false;
+  var lo = stock.sellLow, hi = stock.sellHigh;
+  if (lo !== null && hi !== null) return stock.currentPrice >= lo && stock.currentPrice <= hi;
+  if (hi !== null) return stock.currentPrice >= hi;
+  if (lo !== null) return stock.currentPrice >= lo;
+  return false;
+}
+
+function checkTrigger(stock, prevPrice) {
+  if (stock.currentPrice === null) return;
+  var buyKey = stock.code + '_buy';
+  var sellKey = stock.code + '_sell';
+
+  if (inBuyRange(stock)) {
+    stock.status = 'buy-trigger';
+    if (!triggeredSet.has(buyKey)) { triggeredSet.add(buyKey); triggerAlert(stock, 'buy'); }
+  } else if (inSellRange(stock)) {
+    stock.status = 'sell-trigger';
+    if (!triggeredSet.has(sellKey)) { triggeredSet.add(sellKey); triggerAlert(stock, 'sell'); }
+  } else {
+    stock.status = 'watching';
+    triggeredSet.delete(buyKey);
+    triggeredSet.delete(sellKey);
+  }
+}
+
+function formatRange(lo, hi) {
+  lo = (lo !== undefined && lo !== null) ? lo : null;
+  hi = (hi !== undefined && hi !== null) ? hi : null;
+  if (lo !== null && hi !== null) return lo.toFixed(2) + ' ~ ' + hi.toFixed(2);
+  if (lo !== null) return '\u2264 ' + lo.toFixed(2);
+  if (hi !== null) return '\u2264 ' + hi.toFixed(2);
+  return '--';
+}
+
+function triggerAlert(stock, type) {
+  var rangeStr = type === 'buy' ? formatRange(stock.buyLow, stock.buyHigh) : formatRange(stock.sellLow, stock.sellHigh);
+  var msg = type === 'buy'
+    ? '\u{1F7E2} 買入提醒：' + stock.name + '(' + stock.code + ') 目前 ' + stock.currentPrice.toFixed(2) + ' 元，進入買入區間 ' + rangeStr + ' 元！'
+    : '\u{1F534} 賣出提醒：' + stock.name + '(' + stock.code + ') 目前 ' + stock.currentPrice.toFixed(2) + ' 元，進入賣出區間 ' + rangeStr + ' 元！';
+  addLog(msg, type);
+  showBanner(msg, type);
+  playAlertSound(type);
+  if (Notification.permission === 'granted') {
+    new Notification(type === 'buy' ? '台股買入提醒' : '台股賣出提醒', { body: msg });
+  }
+  sendDiscordNotify(msg);
+}
+
+function playAlertSound(type) {
+  if (!soundEnabled) return;
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sine';
+    if (type === 'buy') {
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.setValueAtTime(660, ctx.currentTime + 0.15);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.3);
+    } else {
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15);
+      osc.frequency.setValueAtTime(660, ctx.currentTime + 0.3);
+    }
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.5);
+  } catch (e) {}
+}
+
+function showBanner(msg, type) {
+  var banner = document.getElementById('alertBanner');
+  document.getElementById('alertText').textContent = msg;
+  banner.className = 'alert-banner show ' + type + '-alert';
+  setTimeout(function() { banner.classList.remove('show'); }, 8000);
+}
+
+function closeBanner() { document.getElementById('alertBanner').classList.remove('show'); }
+
+function addLog(msg, type) {
+  logs.unshift({ msg: msg, type: type, time: new Date().toLocaleString('zh-TW') });
+  if (logs.length > 100) logs = logs.slice(0, 100);
+  saveLogs();
+}
+
+function clearLog() { logs = []; saveLogs(); }
+
+function renderLogs() {
+  var el = document.getElementById('logList');
+  if (logs.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="padding:30px"><p>尚無提醒紀錄</p></div>';
+    return;
+  }
+  el.innerHTML = logs.map(function(l) {
+    return '<div class="log-item"><span class="log-' + l.type + '">' + l.msg + '</span><span class="log-time">' + l.time + '</span></div>';
+  }).join('');
+}
+
+function renderTable() {
+  var tbody = document.getElementById('stockTableBody');
+  var empty = document.getElementById('emptyState');
+  var count = document.getElementById('stockCount');
+  if (!stocks || stocks.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; count.textContent = ''; return; }
+  empty.style.display = 'none';
+  count.textContent = '(' + stocks.length + ' 檔)';
+  var marketOpen = false;
+  try { marketOpen = isMarketOpen(); } catch(e) {}
+  var rows = [];
+  for (var i = 0; i < stocks.length; i++) {
+    try {
+      var s = stocks[i];
+      var cp = (s.currentPrice != null && !isNaN(s.currentPrice)) ? Number(s.currentPrice) : null;
+      var ch = (s.change != null && !isNaN(s.change)) ? Number(s.change) : null;
+      var pct = (s.changePct != null && !isNaN(s.changePct)) ? Number(s.changePct) : null;
+
+      var pc = ch > 0 ? 'price-up' : ch < 0 ? 'price-down' : 'price-flat';
+      var pt = cp !== null ? cp.toFixed(2) : '--';
+      var ct = ch !== null
+        ? (ch >= 0 ? '+' : '') + ch.toFixed(2) + ' (' + (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%)'
+        : '--';
+      var cc = ch > 0 ? 'price-up' : ch < 0 ? 'price-down' : '';
+
+      var priceTag = '';
+      if (cp !== null) {
+        priceTag = marketOpen
+          ? '<span class="market-tag market-open">即時</span>'
+          : '<span class="market-tag market-closed">收盤</span>';
+      }
+
+      var badge = '<span class="status-badge badge-watching">監控中</span>';
+      if (s.status === 'buy-trigger') badge = '<span class="status-badge badge-buy-trigger">觸發買入!</span>';
+      if (s.status === 'sell-trigger') badge = '<span class="status-badge badge-sell-trigger">觸發賣出!</span>';
+      if (s.status === 'error') badge = '<span class="status-badge badge-error">取得失敗</span>';
+
+      var code = s.code || '';
+      var name = s.name || code;
+
+      rows.push('<tr>' +
+        '<td><div class="stock-code">' + code + '</div><div class="stock-name">' + name + '</div></td>' +
+        '<td><div class="price-current ' + pc + '">' + pt + priceTag + '</div><div class="price-change ' + cc + '">' + ct + '</div></td>' +
+        '<td><span class="target-price">' + (pct !== null ? (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%' : '--') + '</span></td>' +
+        '<td><span class="target-price target-buy">' + formatRange(s.buyLow, s.buyHigh) + '</span></td>' +
+        '<td><span class="target-price target-sell">' + formatRange(s.sellLow, s.sellHigh) + '</span></td>' +
+        '<td>' + badge + '</td>' +
+        '<td><button class="btn btn-ghost btn-sm" onclick="refreshSingle(\'' + code + '\')" title="刷新">\u27F3</button> ' +
+        '<button class="btn btn-ghost btn-sm" onclick="editStock(\'' + code + '\')" title="編輯">\u270E</button> ' +
+        '<button class="btn btn-danger btn-sm" onclick="removeStock(\'' + code + '\')" title="移除">\u2715</button></td>' +
+      '</tr>');
+    } catch (e) {
+      rows.push('<tr><td colspan="7" style="color:var(--red)">第 ' + (i+1) + ' 檔資料錯誤: ' + e.message + '</td></tr>');
+    }
+  }
+  try {
+    tbody.innerHTML = rows.join('');
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="7" style="color:red">innerHTML error: ' + e.message + '</td></tr>';
+  }
+}
+
+async function refreshSingle(code) { await fetchSingleStock(code); }
+
+async function refreshAll() {
+  await Promise.allSettled(stocks.map(function(s) { return fetchSingleStock(s.code); }));
+  document.getElementById('lastUpdate').textContent = '更新: ' + new Date().toLocaleTimeString('zh-TW');
+  var hasError = stocks.some(function(s) { return s.status === 'error'; });
+  var hasSuccess = stocks.some(function(s) { return s.status !== 'error'; });
+  if (stocks.length === 0) {
+    document.getElementById('statusDot').className = 'status-dot';
+    document.getElementById('statusText').textContent = '連線中...';
+  } else if (hasSuccess) {
+    document.getElementById('statusDot').className = 'status-dot';
+    document.getElementById('statusText').textContent = hasError ? '部分連線' : '連線正常';
+  } else {
+    document.getElementById('statusDot').className = 'status-dot error';
+    document.getElementById('statusText').textContent = '連線異常';
+  }
+  updateMarketStatus();
+}
+
+function startPolling() {
+  if (intervalId) clearInterval(intervalId);
+  intervalId = setInterval(refreshAll, pollInterval * 1000);
+}
+
+function changeInterval() {
+  pollInterval = parseInt(document.getElementById('intervalSelect').value);
+  startPolling();
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  var btn = document.getElementById('soundToggle');
+  btn.textContent = soundEnabled ? '有聲提醒' : '靜音';
+  btn.classList.toggle('active', soundEnabled);
+}
+
+function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function saveDiscordWebhook() {
+  var url = document.getElementById('discordWebhook').value.trim();
+  if (!url || !url.includes('discord.com/api/webhooks/')) { alert('請輸入有效的 Discord Webhook URL'); return; }
+  localStorage.setItem(DISCORD_WEBHOOK_KEY, url);
+  updateNotifyStatus(true);
+  alert('Webhook URL 已儲存！');
+}
+
+function updateNotifyStatus(connected) {
+  var el = document.getElementById('notifyStatus');
+  el.innerHTML = connected
+    ? '<span class="notify-connected">已連線，觸發時將推送到 Discord</span>'
+    : '<span class="notify-disconnected">未設定</span>';
+}
+
+async function sendDiscordNotify(message) {
+  var webhook = localStorage.getItem(DISCORD_WEBHOOK_KEY);
+  if (!webhook) return;
+  try {
+    await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: message })
+    });
+  } catch (e) {
+    try {
+      await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(webhook), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: message })
+      });
+    } catch (e2) {}
+  }
+}
+
+async function testDiscord() {
+  var url = document.getElementById('discordWebhook').value.trim();
+  if (!url) { alert('請先輸入 Webhook URL'); return; }
+  try {
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '\u2705 台股監控測試成功！此為測試訊息。' })
+    });
+    if (res.ok || res.status === 204) {
+      alert('測試成功！請檢查你的 Discord 頻道是否收到訊息。');
+      localStorage.setItem(DISCORD_WEBHOOK_KEY, url);
+      updateNotifyStatus(true);
+    } else {
+      alert('測試失敗 (HTTP ' + res.status + ')，請確認 Webhook URL 是否正確。');
+    }
+  } catch (e) {
+    alert('連線失敗：' + e.message + '\n\n若是 CORS 錯誤，訊息可能仍已成功送出，請檢查 Discord。');
+  }
+}
+
+function toggleNotifySection() {
+  var body = document.getElementById('notifyBody');
+  var toggle = document.getElementById('notifyToggle');
+  body.classList.toggle('hidden');
+  toggle.classList.toggle('collapsed');
+}
+
+  function init() {
+  renderTable();
+  renderLogs();
+  requestNotificationPermission();
+  var savedWebhook = localStorage.getItem(DISCORD_WEBHOOK_KEY);
+  if (savedWebhook) {
+    document.getElementById('discordWebhook').value = savedWebhook;
+    updateNotifyStatus(true);
+  }
+  refreshAll();
+  startPolling();
+}
+
+init();
+</script>
+</body>
+</html>
